@@ -1,0 +1,31 @@
+- name: Instalar y configurar Nginx
+  hosts: linux
+  become: true
+  tasks:
+
+    - name: Instalar Nginx
+      apt:
+        name: nginx
+        state: present
+      notify: Reiniciar Nginx
+
+    - name: Desplegar pagina HTML
+      template:
+        src: templates/index.html.j2
+        dest: /var/www/html/index.html
+        owner: www-data
+        group: www-data
+        mode: "0644"
+      notify: Reiniciar Nginx
+
+    - name: Asegurar que Nginx esta arrancado y habilitado
+      service:
+        name: nginx
+        state: started
+        enabled: yes
+
+  handlers:
+    - name: Reiniciar Nginx
+      service:
+        name: nginx
+        state: restarted

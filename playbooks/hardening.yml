@@ -7,37 +7,47 @@
       apt:
         update_cache: yes
         upgrade: dist
+      ignore_errors: yes
+      tags: packages
 
     - name: Instalar paquetes base
       apt:
         name: "{{ packages_base }}"
         state: present
+      tags: packages
 
-    - name: Crear usuario administrativo
+    - name: Crear usuarios del sistema
       user:
-        name: "{{ admin_user }}"
-        groups: "{{ admin_groups }}"
+        name: "{{ item.name }}"
+        groups: "{{ item.groups }}"
         shell: "{{ admin_shell }}"
         append: yes
+      loop: "{{ users }}"
+      tags: users
 
-    - name: Crear directorio .ssh del usuario
+    - name: Crear directorio .ssh para cada usuario
       file:
-        path: "/home/{{ admin_user }}/.ssh"
+        path: "/home/{{ item.name }}/.ssh"
         state: directory
-        owner: "{{ admin_user }}"
-        group: "{{ admin_user }}"
+        owner: "{{ item.name }}"
+        group: "{{ item.name }}"
         mode: "0700"
+      loop: "{{ users }}"
+      tags: users
 
-    - name: Copiar clave publica SSH
+    - name: Copiar clave publica SSH para cada usuario
       authorized_key:
-        user: "{{ admin_user }}"
+        user: "{{ item.name }}"
         key: "{{ ssh_key_public }}"
         state: present
+      loop: "{{ users }}"
+      tags: users
 
     - name: Instalar openssh-server
       apt:
         name: openssh-server
         state: present
+      tags: ssh
 
     - name: Deshabilitar login de root por SSH
       lineinfile:
@@ -45,6 +55,7 @@
         regexp: "^#?PermitRootLogin"
         line: "PermitRootLogin no"
       notify: Reiniciar SSH
+      tags: ssh
 
     - name: Deshabilitar autenticacion por contrasena
       lineinfile:
@@ -52,20 +63,33 @@
         regexp: "^#?PasswordAuthentication"
         line: "PasswordAuthentication no"
       notify: Reiniciar SSH
+      tags: ssh
 
     - name: Permitir SSH en el firewall
       ufw:
         rule: allow
         name: OpenSSH
+      tags: firewall
+
+    - name: Permitir HTTP en el firewall
+      ufw:
+        rule: allow
+        port: "80"
+        proto: tcp
+      tags: firewall
+
+    - name: Permitir HTTPS en el firewall
+      ufw:
+        rule: allow
+        port: "443"
+        proto: tcp
+      tags: firewall
 
     - name: Habilitar firewall
       ufw:
         state: enabled
         policy: deny
-
-    - name: Mostrar informacion del sistema
-      debug:
-        msg: "Servidor {{ ansible_hostname }} - {{ ansible_distribution }} {{ ansible_distribution_version }}"
+      tags: firewall
 
     - name: Desplegar MOTD personalizado
       template:
