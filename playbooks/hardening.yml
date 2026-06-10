@@ -1,0 +1,82 @@
+- name: Hardening base del servidor Ubuntu
+  hosts: linux
+  become: true
+  tasks:
+
+    - name: Actualizar todos los paquetes
+      apt:
+        update_cache: yes
+        upgrade: dist
+
+    - name: Instalar paquetes base
+      apt:
+        name: "{{ packages_base }}"
+        state: present
+
+    - name: Crear usuario administrativo
+      user:
+        name: "{{ admin_user }}"
+        groups: "{{ admin_groups }}"
+        shell: "{{ admin_shell }}"
+        append: yes
+
+    - name: Crear directorio .ssh del usuario
+      file:
+        path: "/home/{{ admin_user }}/.ssh"
+        state: directory
+        owner: "{{ admin_user }}"
+        group: "{{ admin_user }}"
+        mode: "0700"
+
+    - name: Copiar clave publica SSH
+      authorized_key:
+        user: "{{ admin_user }}"
+        key: "{{ ssh_key_public }}"
+        state: present
+
+    - name: Instalar openssh-server
+      apt:
+        name: openssh-server
+        state: present
+
+    - name: Deshabilitar login de root por SSH
+      lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: "^#?PermitRootLogin"
+        line: "PermitRootLogin no"
+      notify: Reiniciar SSH
+
+    - name: Deshabilitar autenticacion por contrasena
+      lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: "^#?PasswordAuthentication"
+        line: "PasswordAuthentication no"
+      notify: Reiniciar SSH
+
+    - name: Permitir SSH en el firewall
+      ufw:
+        rule: allow
+        name: OpenSSH
+
+    - name: Habilitar firewall
+      ufw:
+        state: enabled
+        policy: deny
+
+    - name: Mostrar informacion del sistema
+      debug:
+        msg: "Servidor {{ ansible_hostname }} - {{ ansible_distribution }} {{ ansible_distribution_version }}"
+
+    - name: Desplegar MOTD personalizado
+      template:
+        src: templates/motd.j2
+        dest: /etc/motd
+        owner: root
+        group: root
+        mode: "0644"
+
+  handlers:
+    - name: Reiniciar SSH
+      service:
+        name: ssh
+        state: restarted
