@@ -1,0 +1,97 @@
+---
+- name: Actualizar todos los paquetes
+  apt:
+    update_cache: yes
+    upgrade: dist
+  ignore_errors: yes
+  tags: packages
+
+- name: Instalar paquetes base
+  apt:
+    name: "{{ packages_base }}"
+    state: present
+  tags: packages
+
+- name: Crear usuarios del sistema
+  user:
+    name: "{{ item.name }}"
+    groups: "{{ item.groups }}"
+    shell: "{{ admin_shell }}"
+    append: yes
+  loop: "{{ users }}"
+  tags: users
+
+- name: Crear directorio .ssh para cada usuario
+  file:
+    path: "/home/{{ item.name }}/.ssh"
+    state: directory
+    owner: "{{ item.name }}"
+    group: "{{ item.name }}"
+    mode: "0700"
+  loop: "{{ users }}"
+  tags: users
+
+- name: Copiar clave publica SSH
+  authorized_key:
+    user: "{{ item.name }}"
+    key: "{{ lookup('file', '~/.ssh/id_ed25519.pub') }}"
+    state: present
+  loop: "{{ users }}"
+  tags: users
+
+- name: Instalar openssh-server
+  apt:
+    name: openssh-server
+    state: present
+  tags: ssh
+
+- name: Deshabilitar login de root por SSH
+  lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: "^#?PermitRootLogin"
+    line: "PermitRootLogin no"
+  notify: Reiniciar SSH
+  tags: ssh
+
+- name: Deshabilitar autenticacion por contrasena
+  lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: "^#?PasswordAuthentication"
+    line: "PasswordAuthentication no"
+  notify: Reiniciar SSH
+  tags: ssh
+
+- name: Permitir SSH en el firewall
+  ufw:
+    rule: allow
+    name: OpenSSH
+  tags: firewall
+
+- name: Permitir HTTP en el firewall
+  ufw:
+    rule: allow
+    port: "80"
+    proto: tcp
+  tags: firewall
+
+- name: Permitir HTTPS en el firewall
+  ufw:
+    rule: allow
+    port: "443"
+    proto: tcp
+  tags: firewall
+
+- name: Habilitar firewall
+  ufw:
+    state: enabled
+    policy: deny
+  tags: firewall
+
+- name: Desplegar MOTD personalizado
+  template:
+    src: motd.j2
+    dest: /etc/motd
+    owner: root
+    group: root
+    mode: "0644"
+    

@@ -1,0 +1,7 @@
+---
+- name: Configurar toda la infraestructura
+  hosts: linux
+  become: true
+  roles:
+    - base-linux
+    - webserver

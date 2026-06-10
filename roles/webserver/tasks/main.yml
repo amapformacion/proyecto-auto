@@ -1,0 +1,22 @@
+---
+# tasks file for roles/webserver
+- name: Instalar Nginx
+  apt:
+    name: nginx
+    state: present
+  notify: Reiniciar Nginx
+
+- name: Desplegar pagina HTML
+  template:
+    src: index.html.j2
+    dest: /var/www/html/index.html
+    owner: www-data
+    group: www-data
+    mode: "0644"
+  notify: Reiniciar Nginx
+
+- name: Asegurar que Nginx esta arrancado y habilitado
+  service:
+    name: nginx
+    state: started
+    enabled: yes
