@@ -95,3 +95,13 @@
     group: root
     mode: "0644"
     
+- name: Crear usuario de base de datos
+  user:
+    name: dbadmin
+    password: "{{ db_password | password_hash('sha512') }}"
+    shell: /bin/bash
+  tags: users
+
+- name: Configurar zona horaria
+  community.general.timezone:
+    name: Europe/Madrid  

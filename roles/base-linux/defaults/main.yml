@@ -1,2 +1,11 @@
 ---
 # defaults file for roles/base-linux
+  admin_shell: /bin/bash
+  users:
+    - name: ops
+      groups: sudo
+  packages_base:
+    - htop
+    - curl
+    - vim
+    - ufw
